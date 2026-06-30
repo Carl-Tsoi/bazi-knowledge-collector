@@ -97,10 +97,11 @@
 
 ## 6. children (子女)
 
-### yong.json / ji.json (各2 keys)
+### yong.json / ji.json (各3 keys)
 
 - `output` — 食伤(子女星)为用/忌
 - `hour` — 时柱(子女宫)为用/忌
+- `wealth` — **新增** 财星→养育子女的经济基础
 
 ---
 
@@ -148,9 +149,11 @@
 
 ## 11. later-life (晚年)
 
-### yong.json / ji.json (各1 key)
+### yong.json / ji.json (各3 keys)
 
-- `laterLife` — 时柱为用/忌时的晚年运势
+- `laterLife` — 时柱(子女宫)为用/忌时的晚年依靠
+- `wealth` — **新增** 财星→晚年经济状况
+- `seals` — **新增** 印星→晚年精神寄托
 
 ---
 
