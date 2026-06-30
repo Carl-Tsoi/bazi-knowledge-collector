@@ -21,4 +21,20 @@ L5a 各引擎通过 key 查找 content JSON 获取解读文案，但：
 ## 输出目标
 
 `output/content/<dimension>/{yong,ji,base}.json`
-复制到 `bazi-destiny/packages/knowledge-base/src/specialty/content/` 直接可用。
+
+**无需手动复制。** `bazi-destiny` 的 `content-loader.ts` 已配置为优先读取此目录。
+collector 产出 JSON 后，bazi-destiny 下次生成报告时自动生效。
+
+### 对接原理
+
+```
+bazi-destiny/packages/knowledge-base/src/specialty/shared/content-loader.ts
+  → 优先读: bazi-knowledge-collector/output/content/<dim>/{yong,ji,base}.json
+  → fallback: 本地 specialty/content/<dim>/{yong,ji,base}.json
+```
+
+### 所需知识条目
+
+详见 `CONTENT_SPEC.md` — 列出每个维度 yong.json / ji.json / base.json 所需的所有 key。
+引擎代码也可直接查看：`bazi-destiny/packages/knowledge-base/src/specialty/engine-*.ts`
+（搜索 `Y()[` / `J()[` / `B()[` 即看到实际 key 查找）
