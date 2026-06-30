@@ -84,12 +84,14 @@
 
 ### ji.json
 
-- `excess` — 五行过旺为忌时的健康风险（模板中用 `{el}` `{organ}` 占位）
+- `excess` — 五行过旺为忌时的通用模板（`{el}` `{organ}` 占位）
+- `excess_木` / `excess_火` / `excess_土` / `excess_金` / `excess_水` — **新增** 五行过旺专项（优先级 > `excess`）
 
 ### base.json
 
 - `elementOrgans` — 五行对应脏腑 `{ "木": "肝胆/筋骨", ... }`
-- `deficient` — 五行不足的健康提醒（模板中用 `{el}` `{organ}` 占位）
+- `deficient` — 五行不足的通用模板（`{el}` `{organ}` 占位）
+- `deficient_木` / `deficient_火` / `deficient_土` / `deficient_金` / `deficient_水` — **新增** 五行缺失专项（优先级 > `deficient`）
 
 ---
 
@@ -114,27 +116,33 @@
 
 ## 8. benefactors (人际)
 
-### yong.json / ji.json (各2 keys)
+### yong.json / ji.json (各4 keys)
 
-- `peers_strong` — 比劫有力时的人际
-- `peers_weak` — 比劫力弱时的人际
+- `peers_strong` — 比劫有力，朋友/同事/合伙人
+- `peers_weak` — 比劫力弱
+- `officials` — **新增** 官杀→上司/贵人提携
+- `seals` — **新增** 印星→长辈/师长/靠山
 
 ---
 
 ## 9. siblings (兄弟)
 
-### yong.json / ji.json (各1 key)
+### yong.json / ji.json (各3 keys)
 
-- `peers` — 比劫为用/忌时的手足关系
+- `peers_strong` — **新增** 比劫有力时的手足关系
+- `peers_weak` — **新增** 比劫力弱时
+- `peers` — 比劫为用/忌（fallback，引擎优先查 strong/weak）
 
 ---
 
 ## 10. property (田宅)
 
-### yong.json / ji.json (各2 keys)
+### yong.json / ji.json
 
 - `yong_strong` / `ji_strong` — 印星有力时的置业运
 - `yong_weak` / `ji_weak` — 印星力弱时的置业运
+- `wealth_strong` — **新增** 财星有力时的置业能力/资产积累
+- `wealth_weak` — **新增** 财星力弱时
 
 ---
 
@@ -155,22 +163,25 @@
 | career/ji.json | `印星_strong`, `印星_weak` |
 | marriage/yong.json | `spousePalace.用神` |
 | marriage/ji.json | `spousePalace.忌神` |
+| benefactors/*.json | `officials`, `seals` |
+| property/*.json | `wealth_strong`, `wealth_weak` |
+| siblings/*.json | `peers_strong`, `peers_weak` |
 
 ### P1 — 当前内容简单，可丰富
 
 | 维度 | 说明 |
 |------|------|
-| health | 只有3条模板，缺具体十神×五行组合 |
-| property | 只有印星4条，缺财星对田宅的影响 |
-| benefactors | 只有比劫2条，缺官杀/印星对人际的影响 |
-| siblings | 只有1条，无强弱区分 |
+| health | 缺 `deficient_<5行>` + `excess_<5行>` 专项模板 |
+| benefactors | 新增的 officials/seals 内容 |
+| property | 新增的 wealth_strong/weak 内容 |
+| siblings | 新增的 peers_strong/weak 内容 |
 
 ### P2 — 现有内容可优化
 
 | 维度 | 说明 |
 |------|------|
-| personality | 内容完整但可更精准 |
-| career | 缺印为忌的描述 |
+| personality | 已有14键，可微调描述 |
+| career | ji.json 印星为空，需补充 |
 | wealth | 可增加正财/偏财区分 |
 
 ---
