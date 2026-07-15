@@ -14,6 +14,9 @@ import { Command } from 'commander';
 import { runPipeline } from './pipeline/index.js';
 import { printStats } from './stats.js';
 import { runInteractive } from './interactive.js';
+import { evaluate, printReport } from './evaluator.js';
+import { runFullLoop, applyImprovements } from './auto-improve.js';
+import { syncFromGaps } from './sync.js';
 import { ENGINE_KEYS, DIM_NAMES } from './engine-keys.js';
 import type { Dimension, Favour } from './types.js';
 
@@ -27,7 +30,8 @@ program
   .option('-s, --source <names>', '适配器名称（逗号分隔）: classical-texts, web-research, manual-curation')
   .option('-d, --dim <names>', '目标维度（逗号分隔），如 "personality,career"')
   .option('-f, --favour <f>', '只生成 yong 或 ji', '')
-  .option('-o, --output <path>', '输出目录路径', './output')
+  .option('-o, --output <path>', '输出目录路径',
+    '../bazi-destiny/packages/knowledge-base/src/specialty')
   .option('--min-confidence <n>', '最低置信度过滤 (0-1)', parseFloat, 0)
   .option('--no-dedupe', '禁用去重')
   .option('--list-dimensions', '列出所有维度和需要的 key')
@@ -35,6 +39,11 @@ program
   .option('--stats-path <path>', 'bazi-destiny content 目录路径',
     '../bazi-destiny/packages/knowledge-base/src/specialty/content')
   .option('-i, --interactive', '交互式录入人工知识')
+  .option('--evaluate <path>', '评估 L5a 输出质量，指定 bazi-destiny/output 目录')
+  .option('--auto-improve <path>', '自动改进闭环：评估 → 生成任务 → Claude完成 → 验证')
+  .option('--loop', '全自动循环模式（配合 --auto-improve），直到收敛才停止')
+  .option('--apply', '应用改进：重新生成内容 → rebuild destiny → 重跑命例 → 再评估')
+  .option('--sync', '同步：读取 GAPS.md → 自动补齐所有缺口 → 跑 pipeline')
   .action(async (options) => {
     // 列维度
     if (options.listDimensions) {
@@ -42,7 +51,8 @@ program
       for (const spec of ENGINE_KEYS) {
         const dimName = DIM_NAMES[spec.dimension] ?? spec.dimension;
         console.log(`📁 ${spec.dimension} (${dimName})`);
-        console.log(`   yong/ji keys: ${spec.yongJiKeys.join(', ') || '(无)'}`);
+        const yjKeys = [...spec.sharedKeys, ...spec.yongOnlyKeys, ...spec.jiOnlyKeys];
+        console.log(`   yong/ji keys: ${yjKeys.join(', ') || '(无)'}`);
         console.log(`   base keys:    ${spec.baseKeys.join(', ') || '(无)'}`);
         console.log();
       }
@@ -52,6 +62,54 @@ program
     // 覆盖率统计（只读，不需要运行 pipeline）
     if (options.stats) {
       await printStats(options.statsPath);
+      return;
+    }
+
+    // 自动改进闭环
+    if (options.autoImprove) {
+      if (options.loop) {
+        await runFullLoop(options.autoImprove);
+      } else if (options.apply) {
+        await applyImprovements(options.autoImprove);
+      } else {
+        // 单次评估 + 生成任务
+        const report = evaluate(options.autoImprove);
+        printReport(report);
+        const { generateTasks: genTasks } = await import('./auto-improve.js');
+        const tasks = genTasks(report);
+        if (tasks.length > 0) {
+          const tasksData = {
+            _description: 'L5a 改进任务',
+            tasks: tasks.map(t => ({
+              id: t.id, priority: t.priority,
+              file: t.file, section: t.section, key: t.key,
+              dimension: t.dimension, issue: t.issue,
+              current: t.currentContent,
+              direction: t.suggestedDirection,
+            })),
+          };
+          const { writeFileSync, mkdirSync, existsSync } = await import('fs');
+          const { join } = await import('path');
+          const dataDir = join(process.cwd(), 'data');
+          if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
+          writeFileSync(join(dataDir, 'improvement-tasks.json'), JSON.stringify(tasksData, null, 2), 'utf-8');
+          console.log(`\n📋 ${tasks.length} 个改进任务 → data/improvement-tasks.json`);
+          console.log('运行 --auto-improve <path> --loop 启动自动闭环');
+        }
+      }
+      return;
+    }
+
+    // L5a 输出质量评估
+    if (options.evaluate) {
+      const report = evaluate(options.evaluate);
+      printReport(report);
+      return;
+    }
+
+    // 同步：读取 GAPS.md → 自动补齐
+    if (options.sync) {
+      await syncFromGaps();
       return;
     }
 

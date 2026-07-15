@@ -1,9 +1,10 @@
 /**
  * Pipeline 编排器 — 顺序执行: adapters → normalizer → dedupe → writer
  */
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
 import type { KnowledgeEntry, BaseEntry, PipelineConfig, PipelineResult } from '../types.js';
-import { ENGINE_KEYS, yongKeysFor, jiKeysFor, totalRequired } from '../engine-keys.js';
+import { ENGINE_KEYS, yongKeysFor, jiKeysFor, totalRequired, DIM_NAMES } from '../engine-keys.js';
 import { normalizeEntries, normalizeBaseEntries } from './normalizer.js';
 import { deduplicateEntries } from './dedupe.js';
 import { writeOutput } from '../writers/split-by-favour.js';
@@ -40,7 +41,7 @@ async function loadAdapters(names?: string[]): Promise<Array<{
 
 export async function runPipeline(config: PipelineConfig): Promise<PipelineResult> {
   const {
-    outputPath = './output',
+    outputPath = '../bazi-destiny/packages/knowledge-base/src/specialty',
     minConfidence = 0,
     deduplicate = true,
     dimensions,
@@ -110,6 +111,9 @@ export async function runPipeline(config: PipelineConfig): Promise<PipelineResul
 
   // ── 5. 覆盖率分析 ──────────────────────────────
   const coverage = computeCoverage(finalEntries, baseEntries);
+
+  // ── 5b. 写入 GAPS.md（destiny 的同步信道）─────────
+  writeGapsReport(coverage);
 
   // ── 6. 写入输出 ────────────────────────────────
   console.log(`\n📝 写入输出到 ${outputPath}/content/ ...`);
@@ -184,4 +188,70 @@ function computeCoverage(
   }
 
   return { total, filled, missing, byDimension };
+}
+
+// ── GAPS.md 同步信道 ─────────────────────────────
+
+function writeGapsReport(coverage: { total: number; filled: number; missing: Array<{ dimension: string; contentKey: string; favour: string }> }): void {
+  const gapsPath = join(process.cwd(), 'GAPS.md');
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const hasGaps = coverage.missing.length > 0;
+
+  const syncData = coverage.missing.map(m => ({
+    dimension: m.dimension,
+    section: m.favour === 'base' ? 'base' : m.favour,
+    key: m.contentKey,
+    priority: 'P0' as const,
+    issue: `内容缺口: ${m.favour}/${m.contentKey} 不存在或为空`,
+    direction: `新增 ${m.favour}/${m.contentKey} 内容（l1/l2/l3）`,
+  }));
+
+  const lines = [
+    '# Collector 缺口报告',
+    '',
+    `> 自动生成于 ${now}`,
+    '> bazi-destiny 引擎扫描 → collector 产出对比',
+    '> 用法: `npx tsx src/index.ts --sync` 自动补齐所有缺口',
+    '',
+    `<!-- SYNC-DATA`,
+    JSON.stringify(syncData, null, 2),
+    'SYNC-DATA -->',
+    '',
+    '---',
+  ];
+
+  if (hasGaps) {
+    lines.push(`## ⚠️ ${coverage.missing.length} 个缺口`);
+    lines.push('');
+
+    // 按维度分组
+    const grouped: Record<string, typeof coverage.missing> = {};
+    for (const m of coverage.missing) {
+      (grouped[m.dimension] ??= []).push(m);
+    }
+
+    for (const [dim, items] of Object.entries(grouped)) {
+      const dimName = DIM_NAMES[dim] ?? dim;
+      lines.push(`### ${dim} (${dimName})`);
+      lines.push('');
+      lines.push('| 文件 | Key | 优先级 |');
+      lines.push('|------|-----|--------|');
+      for (const item of items) {
+        const file = item.favour === 'base' ? 'base.json' : `${item.favour}.json`;
+        lines.push(`| ${file} | \`${item.contentKey}\` | P0 |`);
+      }
+      lines.push('');
+    }
+  } else {
+    lines.push('## ✅ 全部覆盖，无缺口');
+    lines.push('');
+  }
+
+  lines.push('### 状态');
+  lines.push(`- **总计缺口**: ${coverage.missing.length}`);
+  lines.push(`- **覆盖率**: ${coverage.filled}/${coverage.total} (${((coverage.filled/coverage.total)*100).toFixed(0)}%)`);
+  lines.push(`- **最后检查**: ${now}`);
+  lines.push(`- **同步状态**: ${hasGaps ? '⚠️ 待同步（运行 --sync）' : '✅ 已同步'}`);
+
+  writeFileSync(gapsPath, lines.join('\n'), 'utf-8');
 }

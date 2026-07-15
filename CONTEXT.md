@@ -20,17 +20,16 @@ L5a 各引擎通过 key 查找 content JSON 获取解读文案，但：
 
 ## 输出目标
 
-`output/content/<dimension>/{yong,ji,base}.json`
+`../bazi-destiny/packages/knowledge-base/src/specialty/content/<dimension>/{yong,ji,base}.json`
 
-**无需手动复制。** `bazi-destiny` 的 `content-loader.ts` 已配置为优先读取此目录。
-collector 产出 JSON 后，bazi-destiny 下次生成报告时自动生效。
+Pipeline 直接将词条写入 bazi-destiny 的 content 目录，无需额外复制步骤。
 
 ### 对接原理
 
 ```
 bazi-destiny/packages/knowledge-base/src/specialty/shared/content-loader.ts
-  → 优先读: bazi-knowledge-collector/output/content/<dim>/{yong,ji,base}.json
-  → fallback: 本地 specialty/content/<dim>/{yong,ji,base}.json
+  → 读取: specialty/content/<dim>/{yong,ji,base}.json
+  → 各引擎传入 join(__dirname, 'content') 作为 localDir
 ```
 
 ### 所需知识条目
